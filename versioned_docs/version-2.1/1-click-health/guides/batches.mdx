@@ -1,0 +1,264 @@
+---
+id: batches
+title: Batches
+sidebar_position: 4
+sidebar_label: Batches
+sidebar_class_name: sidebar-header-regular
+description: Refresh insurance for the patients you already have, or find insurance for existing users, in one request
+slug: /1-click-health/guides/batches
+toc_max_heading_level: 3
+---
+
+import DevelopmentWorkAdmonition from '@site/versioned_docs/version-2.1/reusables/development-work-admonition.mdx';
+
+<table>
+  <tr>
+    <th>Time to Complete</th>
+    <td>1-2 days</td>
+  </tr>
+  <tr>
+    <th>Skills Required</th>
+    <td>Make API calls, run a background job</td>
+  </tr>
+</table>
+
+:::tip
+**Complete the 1-Click Health [API Integration](/1-click-health/guides/api-integration) guide first.** A batch runs the same eligibility checks and insurance autofills, for many patients at once.
+:::
+
+<DevelopmentWorkAdmonition />
+
+A batch takes up to 10,000 patients you already have and tells you, for each one, whether the plan you have on file is still good and, if not, what the current plan is. Use it to:
+
+- **Refresh insurance.** Plans change at least once a year, mostly on January 1: a new member ID, a new payer, or coverage that ended. Refresh before patients come in, so a visit isn't the first time you find out.
+- **Find insurance for existing users.** Users who signed up before you used 1-Click Health, or who skipped the insurance step, can be looked up in bulk.
+
+You send the patients once. We check each plan on file, look up a new plan when needed, throttle and retry the calls to payers, and give you one answer per patient.
+
+## How a batch works
+
+For each patient:
+
+1. **Check.** If you send a member ID and payer (the plan on file), we run an [eligibility check](/1-click-health/guides/api-integration#eligibility-check) on that plan.
+2. **Look up.** Depending on [`lookup`](#1-choose-when-to-look-up), we run an [insurance autofill](/1-click-health/guides/api-integration#insurance-autofill) with the patient's name and birth date to find the current plan.
+3. **Classify.** We compare what we found with the plan on file and give the patient one [outcome](#outcomes).
+
+Patients covered by traditional Medicare are skipped: CMS only allows eligibility checks tied to a real claim. They come back as `SKIPPED` with reason `MEDICARE`. Medicare Advantage plans are private plans and are checked like any other plan.
+
+## 1. Choose when to look up.
+
+`lookup` decides when we run an autofill to find the current plan. It is how you control what a batch costs.
+
+<table>
+  <tr>
+    <th>`lookup`</th>
+    <th>Looks up</th>
+    <th>Use it to</th>
+  </tr>
+  <tr>
+    <td>`"if-needed"` (default)</td>
+    <td>Only when there is no plan on file, or the check did not confirm the plan on file is active</td>
+    <td>Refresh insurance at the lowest cost</td>
+  </tr>
+  <tr>
+    <td>`"always"`</td>
+    <td>Every patient, even when the plan on file is active</td>
+    <td>Also find plans a patient has beside the one on file</td>
+  </tr>
+  <tr>
+    <td>`"never"`</td>
+    <td>No patient</td>
+    <td>Only confirm the plans on file</td>
+  </tr>
+</table>
+
+Each step is billed as it is today: a check as an eligibility check and a lookup as an insurance autofill. A patient whose plan is still active costs one check with `"if-needed"`.
+
+## 2. Send the patients.
+
+Call [`POST /1-click/health/batches`](/reference/api/endpoints#post-1-clickhealthbatches) with your Sandbox API key:
+
+```json title="POST /1-click/health/batches"
+{
+  "lookup": "if-needed",
+  "patients": [
+    {
+      "externalReference": "patient-1042",
+      "fullName": { "firstName": "Richard", "lastName": "Hendricks" },
+      "birthDate": "1989-08-01",
+      "memberId": "A484069",
+      "payer": { "id": "60054" }
+    },
+    {
+      "externalReference": "patient-1043",
+      "fullName": { "firstName": "Monica", "lastName": "Hall" },
+      "birthDate": "1990-01-01"
+    }
+  ]
+}
+```
+
+- **`externalReference`** is required and must be unique in the batch. It is how you match each result to your own record. Use your own ID, not patient data.
+- **Name and birth date** are enough for a patient. A **member ID and payer** (by `id` or `name`) make the batch cheaper and let us tell you a plan ended. `sex`, `address`, `serviceCodes` and `provider.npi` work as on [`POST /1-click/health`](/reference/api/endpoints#post-1-clickhealth).
+- A batch never takes `ssn`, `identityUuid` or `checkAfterAutofill`.
+
+The response is `202 Accepted` with the batch's ID:
+
+```json
+{ "batchUuid": "3f6d2f7e-9a54-4c0b-8a43-2f0c1c8b5d10", "status": "PENDING", "lookup": "if-needed", "total": 2 }
+```
+
+If any patient is invalid, nothing is created and the `400` lists every invalid patient by its position in `patients`, so you can fix them all at once:
+
+```json
+{
+  "name": "BadRequest",
+  "message": "Invalid patients",
+  "code": 400,
+  "errors": [
+    { "index": 3, "code": "DUPLICATE_EXTERNAL_REFERENCE", "message": "externalReference repeats the one at index 1" },
+    { "index": 7, "code": "MISSING_PATIENT_IDENTITY", "message": "Provide fullName and birthDate, or memberId and payer" }
+  ]
+}
+```
+
+## 3. Follow the batch.
+
+Poll [`GET /1-click/health/batches/{batchUuid}`](/reference/api/endpoints#get-1-clickhealthbatchesbatchuuid) for progress. It returns the batch `status` (`PENDING`, `RUNNING`, `COMPLETED`), a count per outcome, and where each patient is, by `externalReference`. It carries no patient data.
+
+A batch takes from minutes to a few hours, depending on how many patients it has and how many need a lookup. Poll every few minutes; there is no need to poll faster.
+
+## 4. Read the results.
+
+Page through [`GET /1-click/health/batches/{batchUuid}/results`](/reference/api/endpoints#get-1-clickhealthbatchesbatchuuidresults) (up to 100 per page with `$limit` and `$skip`; filter with `outcome`). You can read results as patients finish; you don't need to wait for the whole batch.
+
+```json title="One result"
+{
+  "batchUuid": "3f6d2f7e-9a54-4c0b-8a43-2f0c1c8b5d10",
+  "externalReference": "patient-1042",
+  "outcome": "UNCHANGED",
+  "onFile": { "memberId": "A484069", "payer": { "id": "60054" } },
+  "healthDataUuid": "9e12fe5b-5bb8-410a-ac6b-6e053e4c7e8d",
+  "status": "SUCCEEDED",
+  "results": [ { "memberId": "A484069", "payer": { "name": "Aetna", "...": "..." }, "eligibility": { "coverageStatus": "active", "...": "..." } } ],
+  "errors": []
+}
+```
+
+- `results` has the same shape as on [`GET /1-click/health`](/reference/api/endpoints#get-1-clickhealth): the lookup's plans when a lookup ran, otherwise the check's plan.
+- `onFileEligibility` is the check's eligibility for the plan on file, when a lookup replaced it in `results`.
+- **Results are kept for 14 days after the batch completes**, then deleted with the batch.
+
+## Outcomes
+
+<table>
+  <tr>
+    <th>`outcome`</th>
+    <th>Meaning</th>
+    <th>`changes` / `reason`</th>
+  </tr>
+  <tr>
+    <td>`UNCHANGED`</td>
+    <td>The plan on file is active, or the lookup found the same plan</td>
+    <td>-</td>
+  </tr>
+  <tr>
+    <td>`CHANGED`</td>
+    <td>The lookup found a plan other than the one on file, or (with `"always"`) another plan beside it</td>
+    <td>`changes`: `MEMBER_ID`, `PAYER`, `ADDED_PLAN`</td>
+  </tr>
+  <tr>
+    <td>`FOUND`</td>
+    <td>No plan on file, and the lookup found one</td>
+    <td>-</td>
+  </tr>
+  <tr>
+    <td>`ENDED`</td>
+    <td>The payer says the plan on file is inactive, and no other plan was found</td>
+    <td>-</td>
+  </tr>
+  <tr>
+    <td>`NOT_FOUND`</td>
+    <td>The payer did not find the member, or there was no plan on file, and no plan was found</td>
+    <td>-</td>
+  </tr>
+  <tr>
+    <td>`SKIPPED`</td>
+    <td>Not checked</td>
+    <td>`reason`: `MEDICARE` (traditional Medicare), `NO_PLAN_ON_FILE` (no plan on file with `"never"`)</td>
+  </tr>
+  <tr>
+    <td>`FAILED`</td>
+    <td>We could not get an answer</td>
+    <td>`reason`: `PAYER_UNAVAILABLE` (the payer stayed down after retries; safe to retry and not billed), `INVALID_REQUEST`, `PROVIDER_ERROR`</td>
+  </tr>
+</table>
+
+When an outcome is `CHANGED` or `FOUND`, show the new plan to the patient to confirm, as you would after an [autofill](/1-click-health/guides/api-integration#4-optional-prompt-user-to-confirm).
+
+## When to run a batch
+
+- **Run January refreshes on January 4 or later.** Payers take from a few days to several weeks to load January's changes, and payer systems are under heavy load in the first days of the year.
+- **Re-run `ENDED` and `NOT_FOUND` patients a few weeks later** rather than marking them uninsured: their new plan may not be loaded yet.
+- **Re-run `FAILED` patients with reason `PAYER_UNAVAILABLE`** in a later batch.
+
+## Consent
+
+Refreshing insurance relies on the consent the patient gave when you collected their information with the [Verified consent language](/1-click-health/guides/api-integration#a-include-the-verified-consent-language). You don't need to collect new consent or change your consent screen.
+
+## Test in Sandbox
+
+Send these [test users](/1-click-health/test-users) in one batch to see each outcome:
+
+<table>
+  <tr>
+    <th>Patient</th>
+    <th>Member ID and payer</th>
+    <th>`lookup`</th>
+    <th>Outcome</th>
+  </tr>
+  <tr>
+    <td>Richard Hendricks, 1989-08-01</td>
+    <td>`A484069`, Aetna (`60054`)</td>
+    <td>`"if-needed"`</td>
+    <td>`UNCHANGED`</td>
+  </tr>
+  <tr>
+    <td>Monica Hall, 1990-01-01</td>
+    <td>`INACTIVE60054`, Aetna (`60054`)</td>
+    <td>`"if-needed"`</td>
+    <td>`CHANGED` (`MEMBER_ID`)</td>
+  </tr>
+  <tr>
+    <td>Monica Hall, 1990-01-01</td>
+    <td>None</td>
+    <td>`"if-needed"`</td>
+    <td>`FOUND`</td>
+  </tr>
+  <tr>
+    <td>Gavin Belson, 1991-01-01</td>
+    <td>`INACTIVE60054`, Aetna (`60054`)</td>
+    <td>`"if-needed"`</td>
+    <td>`ENDED`</td>
+  </tr>
+  <tr>
+    <td>Gavin Belson, 1991-01-01</td>
+    <td>`NOTFOUND001`, Aetna (`60054`)</td>
+    <td>`"if-needed"`</td>
+    <td>`NOT_FOUND`</td>
+  </tr>
+  <tr>
+    <td>Peter Gregory, 1952-03-15</td>
+    <td>`1EG4TE5MK73`, Medicare (`MEDICARE`)</td>
+    <td>Any</td>
+    <td>`SKIPPED` (`MEDICARE`)</td>
+  </tr>
+  <tr>
+    <td>Monica Hall, 1990-01-01</td>
+    <td>None</td>
+    <td>`"never"`</td>
+    <td>`SKIPPED` (`NO_PLAN_ON_FILE`)</td>
+  </tr>
+</table>
+
+Each `externalReference` must be unique in a batch, so give the two Monica Hall rows different references. In Sandbox, batches run on the same mock data as the rest of 1-Click Health; a batch this size finishes within a minute or two.

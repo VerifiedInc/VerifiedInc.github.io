@@ -59,6 +59,7 @@ See the later sections for full details on how each of these test users is desig
 | Medical plan + dental plan | [1979-05-05](#1979-05-05) | Erlich | Bachman |
 | Indeterminate coverage (contact the payer) | [1992-04-04](#1992-04-04) | Nelson | Bighetti |
 | Cigna plan, Texas | [1978-09-09](#1978-09-09) | Russ | Hanneman |
+| Plan at a new payer (UnitedHealthcare); former Aetna plan inactive | [1987-10-10](#1987-10-10) | Carla | Walton |
 | Medicare, 65+, MBI member ID, `isMedicare: true` | [1952-03-15](#1952-03-15) | Peter | Gregory |
 | Medicare + Medicaid (dual coverage) | [1955-11-20](#1955-11-20) | Jack | Barker |
 | Medicare Advantage under a commercial payer | [1958-07-07](#1958-07-07) | Ron | LaFlamme |
@@ -81,6 +82,7 @@ An eligibility check sends `memberId` and `payer`. Which inputs the test user is
 | Active coverage | `W345876123` | Aetna (`60054`) |
 | Active coverage | Any member ID from the Success tables | That plan's payer |
 | Inactive coverage (`coverageStatus: "inactive"`) | `INACTIVE60054` | Aetna (`60054`) |
+| Inactive coverage, Carla Walton's former plan | `A700006` | Aetna (`60054`) |
 | No coverage (subscriber not found) | `NOTFOUND001` | Aetna (`60054`) |
 
 **Matched on name and birth date.** Send these exactly, with the payer; the member ID can be anything.
@@ -264,6 +266,28 @@ The payer confirms a plan exists but asks you to call them: `eligibility.coverag
 | State | TX |
 
 
+### New Payer
+
+Carla Walton switched from Aetna to UnitedHealthcare. Insurance autofill returns only her current UnitedHealthcare plan. Her former Aetna plan, `A700006`, answers an [eligibility check](#eligibility-check) as inactive, so a [batch](/1-click-health/guides/batches) with that plan on file returns `CHANGED` with `PAYER` and `MEMBER_ID`.
+
+#### 1987-10-10
+
+| Input | Value |
+| --- | --- |
+| Birth Date | `1987-10-10` |
+| First Name | Carla |
+| Last Name | Walton |
+
+| | Plan 1 |
+| --- | --- |
+| Member ID | `B700006` |
+| Payer | UnitedHealthcare (`87726`) |
+| Plan name | UHC CHOICE PLUS HMO |
+| Coverage types | medical |
+| Insurance type codes | `HM` |
+| Group | 778899 · HOOLI |
+
+
 ### Medicare and Medicaid
 
 #### 1952-03-15
@@ -367,7 +391,8 @@ How a test user is matched depends on the user:
 | --- | --- | --- |
 | `W345876123` | Aetna (`60054`) | Active coverage, AETNA CHOICE POS II |
 | Any member ID from the Success section | That plan's payer | Active coverage, the same plan |
-| `INACTIVE60054` | Aetna (`60054`) | Inactive coverage, AETNA CHOICE POS II terminated 2023-12-31 (`coverageStatus: "inactive"`) |
+| `INACTIVE60054` | Aetna (`60054`) | Inactive coverage, AETNA CHOICE POS II terminated 2025-12-31 (`coverageStatus: "inactive"`) |
+| `A700006` | Aetna (`60054`) | Inactive coverage, Carla Walton's former AETNA CHOICE POS II, terminated 2025-12-31 |
 | `NOTFOUND001` | Aetna (`60054`) | No coverage found (subscriber not found) |
 
 **Matched on name and birth date.** Send these exactly; the member ID can be anything.

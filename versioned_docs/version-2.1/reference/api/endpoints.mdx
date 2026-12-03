@@ -1453,13 +1453,13 @@ This includes (under `data`) an array of payer objects for all [supported payers
   </tr>
 </table>
 
-See the [Batches](/1-click-health/guides/batches) guide for how a batch works.
+See [step 5 of the API Integration guide](/1-click-health/guides/api-integration#5-optional-refresh-insurance-in-batches) for how a batch works.
 
 #### Request {#post-1-click-health-batches-request}
 
 ```json title="POST /1-click/health/batches Request Body"
 {
-    "lookup": "if-needed",
+    "autofill": "if_needed",
     "patients": [
         {
             "externalReference": "patient-1042",
@@ -1485,9 +1485,9 @@ See the [Batches](/1-click-health/guides/batches) guide for how a batch works.
     <th>Description</th>
   </tr>
   <tr>
-    <td>`lookup`</td>
+    <td>`autofill`</td>
     <td><Chip label="Optional" variant="outlined" size="small" color="primary"/></td>
-    <td>`"if-needed"` (default) \| `"always"` \| `"never"`</td>
+    <td>`"if_needed"` (default) \| `"always"` \| `"never"`</td>
     <td>When to run an insurance autofill to find the current plan: only when the plan on file is not confirmed active, for every patient, or never</td>
   </tr>
   <tr>
@@ -1506,13 +1506,13 @@ See the [Batches](/1-click-health/guides/batches) guide for how a batch works.
     <td>`patients[i].fullName`, `birthDate`, `sex`, `address`</td>
     <td><Chip label="Optional" variant="outlined" size="small" color="primary"/></td>
     <td>As on [`POST /1-click/health`](#post-1-clickhealth)</td>
-    <td>Needed to look up a plan; `fullName` and `birthDate` are enough on their own</td>
+    <td>Needed to autofill a plan; `fullName` and `birthDate` are enough on their own, but include at least state or ZIP code if you can</td>
   </tr>
   <tr>
     <td>`patients[i].memberId`, `payer`</td>
     <td><Chip label="Optional" variant="outlined" size="small" color="primary"/></td>
     <td>As on [`POST /1-click/health`](#post-1-clickhealth)</td>
-    <td>The plan on file, checked before any lookup. `payer` is `{ "id" }` or `{ "name" }`; a `memberId` needs a `payer`</td>
+    <td>The plan on file, checked before any autofill. `payer` is `{ "id" }` or `{ "name" }`; a `memberId` needs a `payer`</td>
   </tr>
   <tr>
     <td>`patients[i].serviceCodes`, `provider`</td>
@@ -1532,7 +1532,7 @@ Each patient needs `fullName` and `birthDate`, or `memberId` and `payer`. A pati
 {
     "batchUuid": "3f6d2f7e-9a54-4c0b-8a43-2f0c1c8b5d10",
     "status": "PENDING",
-    "lookup": "if-needed",
+    "autofill": "if_needed",
     "total": 2
 }
 ```
@@ -1574,7 +1574,7 @@ If any patient is invalid, nothing is created. The `400` lists every invalid pat
 {
     "batchUuid": "3f6d2f7e-9a54-4c0b-8a43-2f0c1c8b5d10",
     "status": "RUNNING",
-    "lookup": "if-needed",
+    "autofill": "if_needed",
     "total": 2,
     "counts": { "UNCHANGED": 1, "CHANGED": 0, "FOUND": 0, "ENDED": 0, "NOT_FOUND": 0, "SKIPPED": 0, "FAILED": 0 },
     "createdAt": 1796000000000,
@@ -1657,7 +1657,7 @@ If any patient is invalid, nothing is created. The `400` lists every invalid pat
   </tr>
   <tr>
     <td>`outcome`</td>
-    <td>`UNCHANGED`, `CHANGED`, `FOUND`, `ENDED`, `NOT_FOUND`, `SKIPPED` or `FAILED`; see [Outcomes](/1-click-health/guides/batches#outcomes)</td>
+    <td>`UNCHANGED`, `CHANGED`, `FOUND`, `ENDED`, `NOT_FOUND`, `SKIPPED` or `FAILED`; see [Outcomes](/1-click-health/guides/api-integration#outcomes)</td>
   </tr>
   <tr>
     <td>`changes`</td>
@@ -1673,11 +1673,11 @@ If any patient is invalid, nothing is created. The `400` lists every invalid pat
   </tr>
   <tr>
     <td>`healthDataUuid`, `status`, `results`, `errors`</td>
-    <td>As on [`GET /1-click/health`](#get-1-clickhealth): the lookup's when one ran, otherwise the check's</td>
+    <td>As on [`GET /1-click/health`](#get-1-clickhealth): the autofill's when one ran, otherwise the check's</td>
   </tr>
   <tr>
     <td>`onFileEligibility`</td>
-    <td>The check's eligibility for the plan on file, when a lookup's plans are in `results`</td>
+    <td>The check's eligibility for the plan on file, when an autofill's plans are in `results`</td>
   </tr>
 </table>
 

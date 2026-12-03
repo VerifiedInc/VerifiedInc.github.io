@@ -158,6 +158,27 @@ For 24 hours after rotation, we sign requests with both the previous and new sec
 
 Webhook payloads are delivered at least once. The same event may be delivered more than once, including during retries, so deduplicate using `healthDataUuid` as the idempotency key. The `externalReference` is for correlating the result with your own record: it can't be used to retrieve the result.
 
+## Batch Results
+
+:::note Coming before Production
+The `1-click.health.batch.result` event is in development and will be available before [batches](/1-click-health/guides/api-integration#5-optional-refresh-insurance-in-batches) reach Production. Until then, read results from [`GET /1-click/health/batches/{batchUuid}/results`](/reference/api/endpoints#get-1-clickhealthbatchesbatchuuidresults).
+:::
+
+When your brand has a webhook, each patient in a [batch](/1-click-health/guides/api-integration#5-optional-refresh-insurance-in-batches) is sent as it finishes. The payload is that patient's entry from [`GET /1-click/health/batches/{batchUuid}/results`](/reference/api/endpoints#get-1-clickhealthbatchesbatchuuidresults):
+
+```typescript title="Batch Result Payload"
+{
+    event: "1-click.health.batch.result",
+    sentAt: integer,
+    batchUuid: string,
+    externalReference: string,
+    outcome: string,
+    ...
+}
+```
+
+Deduplicate using `batchUuid` and `externalReference` together. A patient in a batch never sends a `1-click.health.lookup` event.
+
 :::tip Webhooks for 1-Click Signup are Coming Soon!
 We don't yet support webhooks for 1-Click Signup, but those are coming soon. If you'd like to be notified when they're available, please email us at Support@Verified.inc.
 :::

@@ -154,7 +154,7 @@ Call `VerifiedCellular.getDeviceIp()`. It will return the user's device IP addre
 
 <h4 id="get-device-ip-web-configure-csp">Configure CSP</h4>
 
-If your site uses a Content Security Policy (CSP), add these domains to your `connect-src directive`. You call this endpoint from the user's browser and, in [step 2](#2-try-autofill-channel) and [step 3b](#b-try-silent-channel), follow redirects through the other domains. If any domain is missing, your CSP will block the request or redirects, and the verification will fail.
+If your site uses a Content Security Policy (CSP), add these domains to your `connect-src` directive. If your CSP doesn't have a `connect-src` directive yet, create one and include the sources your site already connects to (for example, `'self'`), because `connect-src` replaces the `default-src` fallback for connections. You call [`GET /1-click/verifications/device-ip`](/reference/api/endpoints#get-1-click-verifications-device-ip) from the user's browser and, in [step 2](#2-try-autofill-channel) and [step 3b](#b-try-silent-channel), follow redirects through the other domains. If any domain is missing, your CSP will block the request or redirects, and the verification will fail.
 
 For the Verified API, use the one below for the relevant environment:
 

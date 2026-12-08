@@ -122,6 +122,7 @@ import EndpointRequiresAuthenticationAdmonition from '@site/versioned_docs/versi
 Implementing the 1-Click Verify API is as simple as getting the user's device IP address and then waterfalling across these three channels. 
 
 
+
 ## 1. Get user's device IP.
 
 Get the user's device IP address (over a cellular connection if possible), which you'll use in [step 2](#2-try-autofill-channel), and [step 3b](#b-try-silent-channel). You should do this slightly differently on native mobile vs. web, as described in the sections below.
@@ -149,6 +150,40 @@ Call `VerifiedCellular.getDeviceIp()`. It will return the user's device IP addre
 
 
 <h3 id="get-device-ip-web">Web</h3>
+
+
+<h4 id="get-device-ip-web-configure-csp">Configure CSP</h4>
+
+If your site uses a Content Security Policy (CSP), add these domains to your `connect-src` directive. If your CSP doesn't have a `connect-src` directive yet, create one and include the sources your site already connects to (for example, `'self'`), because `connect-src` replaces the `default-src` fallback for connections. You call [`GET /1-click/verifications/device-ip`](/reference/api/endpoints#get-1-click-verifications-device-ip) from the user's browser and, in [step 2](#2-try-autofill-channel) and [step 3b](#b-try-silent-channel), follow redirects through the other domains. If any domain is missing, your CSP will block the request or redirects, and the verification will fail.
+
+For the Verified API, use the one below for the relevant environment:
+
+Sandbox:
+```
+https://core-api.sandbox-verifiedinc.com
+```
+
+Production:
+```
+https://core-api.verified.inc
+```
+
+For the redirects, include all of the following, because each phone carrier uses different domains:
+
+```
+https://us.api.silentauth.com
+https://auth.svcs.verizon.com:22790
+https://verizonus.redirect.m-auth.com
+https://tmobileus.redirect.m-auth.com
+https://app-api-gwy-01-na-01.na01.gnp.adunaglobal.net
+https://snap.mobile.att.net
+https://adunaus.redirect.m-auth.com
+```
+
+Include the `:22790` port on the second URL. (CSP only matches the default port `443` unless you specify another one.)
+
+
+<h4 id="get-device-ip-web-call-api">Call API</h4>
 
 Call [`GET /1-click/verifications/device-ip`](/reference/api/endpoints#get-1-click-verifications-device-ip) client side, from the user's device. It will return the user's device IP address:
 
@@ -471,5 +506,6 @@ _See our [Demo](https://1-click.demo.verified.inc) for an example of this._
 
 1. Swap your Sandbox API key for your Production API key.
 2. Swap the [Sandbox base URL](/reference/api/environments#sandbox) for the [Production base URL](/reference/api/environments#production).
+3. If you [configured a CSP](#get-device-ip-web-configure-csp), swap the Sandbox domain for the Production domain.
 
 **Then you'll be live with 1-Click Verify! ✅**

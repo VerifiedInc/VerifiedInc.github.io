@@ -1311,7 +1311,7 @@ GET /1-click/health/payers?$search=aetna&$limit=10&$skip=0&$paginate=true
 
 <table>
   <tr>
-    <th>Parameter</th>
+    <th>Property</th>
     <th>Required?</th>
     <th>Type</th>
     <th>Format</th>
@@ -1455,6 +1455,7 @@ This includes (under `data`) an array of payer objects for all [supported payers
 
 See [step 5 of the API Integration guide](/1-click-health/guides/api-integration#5-optional-refresh-insurance-in-batches) for how a batch works.
 
+
 #### Request {#post-1-click-health-batches-request}
 
 ```json title="POST /1-click/health/batches Request Body"
@@ -1482,47 +1483,78 @@ See [step 5 of the API Integration guide](/1-click-health/guides/api-integration
     <th>Property</th>
     <th>Required?</th>
     <th>Type</th>
+    <th>Format</th>
+    <th>Default</th>
     <th>Description</th>
+    <th>Example</th>
   </tr>
   <tr>
     <td>`autofill`</td>
     <td><Chip label="Optional" variant="outlined" size="small" color="primary"/></td>
-    <td>`"if_needed"` (default) \| `"always"` \| `"never"`</td>
+    <td>
+        <details>
+            <summary>`enum`</summary>
+
+            Possible values:
+                - `"if_needed"`
+                - `"always"`
+                - `"never"`
+        </details>
+    </td>
+    <td>`snake_case`</td>
+    <td>`"if_needed"`</td>
     <td>When to run an insurance autofill to find the current plan: only when the plan on file is not confirmed active, for every patient, or never</td>
+    <td>`"always"`</td>
   </tr>
   <tr>
     <td>`patients`</td>
-    <td><Chip label="Required" size="small" color="primary"/></td>
+    <td><Chip label="Required" variant="outlined" size="small" color="error"/></td>
     <td>`object[]`</td>
+    <td>Object with keys described below</td>
+    <td>-</td>
     <td>1 to 10,000 patients</td>
+    <td>-</td>
   </tr>
   <tr>
     <td>`patients[i].externalReference`</td>
-    <td><Chip label="Required" size="small" color="primary"/></td>
-    <td>`string` (1–256 characters)</td>
-    <td>Your own reference for the patient, unique in the batch; every result carries it</td>
+    <td><Chip label="Required" variant="outlined" size="small" color="error"/></td>
+    <td>`string`</td>
+    <td> 1–256 characters</td>
+    <td>-</td>
+    <td>Your own reference for the patient, unique in the batch (included in response)</td>
+    <td>`"patient-1042"`</td>
   </tr>
   <tr>
     <td>`patients[i].fullName`, `birthDate`, `sex`, `address`</td>
     <td><Chip label="Optional" variant="outlined" size="small" color="primary"/></td>
     <td>As on [`POST /1-click/health`](#post-1-clickhealth)</td>
-    <td>Needed to autofill a plan; `fullName` and `birthDate` are enough on their own, but include at least state or ZIP code if you can</td>
+    <td>As on [`POST /1-click/health`](#post-1-clickhealth)</td>
+    <td>-</td>
+    <td>Needed to autofill a plan (`fullName` and `birthDate` are enough, but include at least `address.state` or `address.zipCode` if possible)</td>
+    <td>-</td>
   </tr>
   <tr>
     <td>`patients[i].memberId`, `payer`</td>
     <td><Chip label="Optional" variant="outlined" size="small" color="primary"/></td>
     <td>As on [`POST /1-click/health`](#post-1-clickhealth)</td>
-    <td>The plan on file, checked before any autofill. `payer` is `{ "id" }` or `{ "name" }`; a `memberId` needs a `payer`</td>
+    <td>As on [`POST /1-click/health`](#post-1-clickhealth)</td>
+    <td>-</td>
+    <td>The plan on file, checked before any autofill</td>
+    <td>-</td>
   </tr>
   <tr>
     <td>`patients[i].serviceCodes`, `provider`</td>
     <td><Chip label="Optional" variant="outlined" size="small" color="primary"/></td>
     <td>As on [`POST /1-click/health`](#post-1-clickhealth)</td>
-    <td>`provider.npi` must be one of your brand's enrolled providers; without it, your default provider is used</td>
+    <td>As on [`POST /1-click/health`](#post-1-clickhealth)</td>
+    <td>-</td>
+    <td>Service codes and provider information</td>
+    <td>-</td>
   </tr>
 </table>
 
-Each patient needs `fullName` and `birthDate`, or `memberId` and `payer`. A patient never takes `ssn`, `identityUuid` or `checkAfterAutofill`; sending any of them is a `400`.
+Each patient needs `fullName` and `birthDate`, or `memberId` and `payer`. A patient never takes `ssn`, `identityUuid` or `checkAfterAutofill`; sending any of them gives a `400`.
+
 
 #### Response {#post-1-click-health-batches-response}
 
@@ -1568,6 +1600,7 @@ If any patient is invalid, nothing is created. The `400` lists every invalid pat
   </tr>
 </table>
 
+
 #### Response {#get-1-click-health-batches-response}
 
 ```json title="GET /1-click/health/batches/{batchUuid} Response Body"
@@ -1607,6 +1640,7 @@ If any patient is invalid, nothing is created. The `400` lists every invalid pat
   </tr>
 </table>
 
+
 #### Request {#get-1-click-health-batches-results-request}
 
 <table>
@@ -1627,6 +1661,7 @@ If any patient is invalid, nothing is created. The `400` lists every invalid pat
     <td>Only results with this outcome, for example `CHANGED`</td>
   </tr>
 </table>
+
 
 #### Response {#get-1-click-health-batches-results-response}
 
@@ -1657,7 +1692,7 @@ If any patient is invalid, nothing is created. The `400` lists every invalid pat
   </tr>
   <tr>
     <td>`outcome`</td>
-    <td>`UNCHANGED`, `CHANGED`, `FOUND`, `ENDED`, `NOT_FOUND`, `SKIPPED` or `FAILED`; see [Outcomes](/1-click-health/guides/api-integration#outcomes)</td>
+    <td>`UNCHANGED`, `CHANGED`, `FOUND`, `ENDED`, `NOT_FOUND`, `SKIPPED` or `FAILED`; see [Outcomes](#outcomes)</td>
   </tr>
   <tr>
     <td>`changes`</td>
@@ -1682,6 +1717,52 @@ If any patient is invalid, nothing is created. The `400` lists every invalid pat
 </table>
 
 Only finished patients are listed, in request order. Results are kept for 14 days after the batch completes.
+
+
+##### Outcomes
+
+<table>
+  <tr>
+    <th>`outcome`</th>
+    <th>Meaning</th>
+    <th>`changes` / `reason`</th>
+  </tr>
+  <tr>
+    <td>`UNCHANGED`</td>
+    <td>The plan on file is active, or the autofill found the same plan</td>
+    <td>-</td>
+  </tr>
+  <tr>
+    <td>`CHANGED`</td>
+    <td>The autofill found a plan other than the one on file, or (with `"always"`) another plan beside it</td>
+    <td>`changes`: `MEMBER_ID`, `PAYER`, `ADDED_PLAN`</td>
+  </tr>
+  <tr>
+    <td>`FOUND`</td>
+    <td>No plan on file, and the autofill found one</td>
+    <td>-</td>
+  </tr>
+  <tr>
+    <td>`ENDED`</td>
+    <td>The payer says the plan on file is inactive, and no other plan was found</td>
+    <td>-</td>
+  </tr>
+  <tr>
+    <td>`NOT_FOUND`</td>
+    <td>The payer did not find the member, or there was no plan on file, and no plan was found</td>
+    <td>-</td>
+  </tr>
+  <tr>
+    <td>`SKIPPED`</td>
+    <td>Not checked</td>
+    <td>`reason`: `MEDICARE` (traditional Medicare), `NO_PLAN_ON_FILE` (no plan on file with `"never"`)</td>
+  </tr>
+  <tr>
+    <td>`FAILED`</td>
+    <td>We couldn't get an answer</td>
+    <td>`reason`: `PAYER_UNAVAILABLE` (the payer stayed down after retries; safe to retry and not billed), `INVALID_REQUEST`, `PROVIDER_ERROR`</td>
+  </tr>
+</table>
 
 
 ## Settings

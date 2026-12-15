@@ -1435,6 +1435,254 @@ This includes (under `data`) an array of payer objects for all [supported payers
 </table>
 
 
+<hr />
+
+
+### `POST /1-click/health/batches` {#post-1-clickhealthbatches}
+
+> Refresh insurance, or find insurance, for up to 10,000 patients you already have
+
+<table>
+  <tr>
+    <th>Method</th>
+    <td>`POST`</td>
+  </tr>
+  <tr>
+    <th>Path</th>
+    <td>`/1-click/health/batches`</td>
+  </tr>
+</table>
+
+See [step 5 of the API Integration guide](/1-click-health/guides/api-integration#5-optional-refresh-insurance-in-batches) for how a batch works.
+
+#### Request {#post-1-click-health-batches-request}
+
+```json title="POST /1-click/health/batches Request Body"
+{
+    "autofill": "if_needed",
+    "patients": [
+        {
+            "externalReference": "patient-1042",
+            "fullName": { "firstName": "Richard", "lastName": "Hendricks" },
+            "birthDate": "1989-08-01",
+            "memberId": "A484069",
+            "payer": { "id": "60054" }
+        },
+        {
+            "externalReference": "patient-1043",
+            "fullName": { "firstName": "Monica", "lastName": "Hall" },
+            "birthDate": "1990-01-01"
+        }
+    ]
+}
+```
+
+<table>
+  <tr>
+    <th>Property</th>
+    <th>Required?</th>
+    <th>Type</th>
+    <th>Description</th>
+  </tr>
+  <tr>
+    <td>`autofill`</td>
+    <td><Chip label="Optional" variant="outlined" size="small" color="primary"/></td>
+    <td>`"if_needed"` (default) \| `"always"` \| `"never"`</td>
+    <td>When to run an insurance autofill to find the current plan: only when the plan on file is not confirmed active, for every patient, or never</td>
+  </tr>
+  <tr>
+    <td>`patients`</td>
+    <td><Chip label="Required" size="small" color="primary"/></td>
+    <td>`object[]`</td>
+    <td>1 to 10,000 patients</td>
+  </tr>
+  <tr>
+    <td>`patients[i].externalReference`</td>
+    <td><Chip label="Required" size="small" color="primary"/></td>
+    <td>`string` (1–256 characters)</td>
+    <td>Your own reference for the patient, unique in the batch; every result carries it</td>
+  </tr>
+  <tr>
+    <td>`patients[i].fullName`, `birthDate`, `sex`, `address`</td>
+    <td><Chip label="Optional" variant="outlined" size="small" color="primary"/></td>
+    <td>As on [`POST /1-click/health`](#post-1-clickhealth)</td>
+    <td>Needed to autofill a plan; `fullName` and `birthDate` are enough on their own, but include at least state or ZIP code if you can</td>
+  </tr>
+  <tr>
+    <td>`patients[i].memberId`, `payer`</td>
+    <td><Chip label="Optional" variant="outlined" size="small" color="primary"/></td>
+    <td>As on [`POST /1-click/health`](#post-1-clickhealth)</td>
+    <td>The plan on file, checked before any autofill. `payer` is `{ "id" }` or `{ "name" }`; a `memberId` needs a `payer`</td>
+  </tr>
+  <tr>
+    <td>`patients[i].serviceCodes`, `provider`</td>
+    <td><Chip label="Optional" variant="outlined" size="small" color="primary"/></td>
+    <td>As on [`POST /1-click/health`](#post-1-clickhealth)</td>
+    <td>`provider.npi` must be one of your brand's enrolled providers; without it, your default provider is used</td>
+  </tr>
+</table>
+
+Each patient needs `fullName` and `birthDate`, or `memberId` and `payer`. A patient never takes `ssn`, `identityUuid` or `checkAfterAutofill`; sending any of them is a `400`.
+
+#### Response {#post-1-click-health-batches-response}
+
+`202 Accepted`:
+
+```json title="POST /1-click/health/batches Response Body"
+{
+    "batchUuid": "3f6d2f7e-9a54-4c0b-8a43-2f0c1c8b5d10",
+    "status": "PENDING",
+    "autofill": "if_needed",
+    "total": 2
+}
+```
+
+If any patient is invalid, nothing is created. The `400` lists every invalid patient by its position in `patients`, with one of these codes: `DUPLICATE_EXTERNAL_REFERENCE`, `MISSING_PATIENT_IDENTITY`, `MEMBER_ID_WITHOUT_PAYER`, `UNKNOWN_PROVIDER_NPI`. Errors never contain patient data.
+
+```json title="POST /1-click/health/batches Error Response Body"
+{
+    "name": "BadRequest",
+    "message": "Invalid patients",
+    "code": 400,
+    "errors": [
+        { "index": 1, "code": "MEMBER_ID_WITHOUT_PAYER", "message": "memberId requires a payer id or name" }
+    ]
+}
+```
+
+<hr />
+
+
+### `GET /1-click/health/batches/{batchUuid}` {#get-1-clickhealthbatchesbatchuuid}
+
+> Get a batch's progress
+
+<table>
+  <tr>
+    <th>Method</th>
+    <td>`GET`</td>
+  </tr>
+  <tr>
+    <th>Path</th>
+    <td>`/1-click/health/batches/{batchUuid}`</td>
+  </tr>
+</table>
+
+#### Response {#get-1-click-health-batches-response}
+
+```json title="GET /1-click/health/batches/{batchUuid} Response Body"
+{
+    "batchUuid": "3f6d2f7e-9a54-4c0b-8a43-2f0c1c8b5d10",
+    "status": "RUNNING",
+    "autofill": "if_needed",
+    "total": 2,
+    "counts": { "UNCHANGED": 1, "CHANGED": 0, "FOUND": 0, "ENDED": 0, "NOT_FOUND": 0, "SKIPPED": 0, "FAILED": 0 },
+    "createdAt": 1796000000000,
+    "items": [
+        { "externalReference": "patient-1042", "status": "COMPLETED", "outcome": "UNCHANGED" },
+        { "externalReference": "patient-1043", "status": "PROCESSING" }
+    ]
+}
+```
+
+- `status`: `PENDING`, `RUNNING` or `COMPLETED`; `completedAt` is set once every patient has finished.
+- `items` lists every patient in request order, with `status` `PENDING`, `PROCESSING` or `COMPLETED`, and the `outcome` once completed.
+- No patient data. A batch of another brand, or one already deleted, is `404`.
+
+<hr />
+
+
+### `GET /1-click/health/batches/{batchUuid}/results` {#get-1-clickhealthbatchesbatchuuidresults}
+
+> Get the result of each finished patient
+
+<table>
+  <tr>
+    <th>Method</th>
+    <td>`GET`</td>
+  </tr>
+  <tr>
+    <th>Path</th>
+    <td>`/1-click/health/batches/{batchUuid}/results`</td>
+  </tr>
+</table>
+
+#### Request {#get-1-click-health-batches-results-request}
+
+<table>
+  <tr>
+    <th>Query parameter</th>
+    <th>Description</th>
+  </tr>
+  <tr>
+    <td>`$limit`</td>
+    <td>Results per page, 1 to 100 (default 100)</td>
+  </tr>
+  <tr>
+    <td>`$skip`</td>
+    <td>Results to skip (default 0)</td>
+  </tr>
+  <tr>
+    <td>`outcome`</td>
+    <td>Only results with this outcome, for example `CHANGED`</td>
+  </tr>
+</table>
+
+#### Response {#get-1-click-health-batches-results-response}
+
+```json title="GET /1-click/health/batches/{batchUuid}/results Response Body"
+{
+    "total": 1,
+    "limit": 100,
+    "skip": 0,
+    "data": [
+        {
+            "batchUuid": "3f6d2f7e-9a54-4c0b-8a43-2f0c1c8b5d10",
+            "externalReference": "patient-1042",
+            "outcome": "UNCHANGED",
+            "onFile": { "memberId": "A484069", "payer": { "id": "60054" } },
+            "healthDataUuid": "9e12fe5b-5bb8-410a-ac6b-6e053e4c7e8d",
+            "status": "SUCCEEDED",
+            "results": [{ "memberId": "A484069", "payer": { "name": "Aetna" } }],
+            "errors": []
+        }
+    ]
+}
+```
+
+<table>
+  <tr>
+    <th>Property</th>
+    <th>Description</th>
+  </tr>
+  <tr>
+    <td>`outcome`</td>
+    <td>`UNCHANGED`, `CHANGED`, `FOUND`, `ENDED`, `NOT_FOUND`, `SKIPPED` or `FAILED`; see [Outcomes](/1-click-health/guides/api-integration#outcomes)</td>
+  </tr>
+  <tr>
+    <td>`changes`</td>
+    <td>With `CHANGED`: `MEMBER_ID`, `PAYER` and/or `ADDED_PLAN`</td>
+  </tr>
+  <tr>
+    <td>`reason`</td>
+    <td>With `SKIPPED`: `MEDICARE` or `NO_PLAN_ON_FILE`. With `FAILED`: `PAYER_UNAVAILABLE`, `INVALID_REQUEST` or `PROVIDER_ERROR`</td>
+  </tr>
+  <tr>
+    <td>`onFile`</td>
+    <td>The member ID and payer you sent, when you sent them</td>
+  </tr>
+  <tr>
+    <td>`healthDataUuid`, `status`, `results`, `errors`</td>
+    <td>As on [`GET /1-click/health`](#get-1-clickhealth): the autofill's when one ran, otherwise the check's</td>
+  </tr>
+  <tr>
+    <td>`onFileEligibility`</td>
+    <td>The check's eligibility for the plan on file, when an autofill's plans are in `results`</td>
+  </tr>
+</table>
+
+Only finished patients are listed, in request order. Results are kept for 14 days after the batch completes.
+
 
 ## Settings
 

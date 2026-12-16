@@ -641,18 +641,24 @@ If any patient is invalid, nothing is created and the `400` lists every invalid 
 ```
 
 
-### c. Call `GET /1-click/health/batches/{batchUuid}`.
+### c. Call `GET /1-click/health/batches/{batchUuid}`
 
 Poll [`GET /1-click/health/batches/{batchUuid}`](/reference/api/endpoints#get-1-clickhealthbatchesbatchuuid) for progress. It returns the batch `status` (`PENDING`, `RUNNING`, `COMPLETED`), a count per outcome, and where each patient is, by `externalReference`. It carries no patient data.
 
 A batch takes from minutes to a few hours, depending on how many patients it has and how many need an autofill. Poll every few minutes. There's no need to poll faster.
 
 
-### d. Call `GET /1-click/health/batches/{batchUuid}/results`.
+### d. Receive results.
 
-Page through [`GET /1-click/health/batches/{batchUuid}/results`](/reference/api/endpoints#get-1-clickhealthbatchesbatchuuidresults) (up to 100 per page with `$limit` and `$skip`, optionally filtered with `outcome`):
+If you configured the [webhooks](/1-click-health/guides/setup#webhooks) setting in the Verified [Dashboard](https://dashboard.verified.inc), we'll send each result in the batch as a `1-click.health.batch.result` event as soon as that result finishes, so you don't have to wait for the whole batch. See [Batch Results](/reference/webhooks#batch-results) for details and how to deduplicate.
 
-```json title="One result"
+:::tip
+See the [Webhooks](/reference/webhooks) page for general details about how Verified handles webhooks.
+:::
+
+You can alternatively poll for the results. Wait until `GET /1-click/health/batches/{batchUuid}` (see step c) returns the `status` `COMPLETED`, because the results endpoint lists only the patients that have finished. Then page through [`GET /1-click/health/batches/{batchUuid}/results`](/reference/api/endpoints#get-1-clickhealthbatchesbatchuuidresults) (up to 100 per page with `$limit` and `$skip`, optionally filtered with `outcome`):
+
+```json title="1 Result"
 {
   "batchUuid": "3f6d2f7e-9a54-4c0b-8a43-2f0c1c8b5d10",
   "externalReference": "patient-1042",
@@ -672,6 +678,7 @@ Page through [`GET /1-click/health/batches/{batchUuid}/results`](/reference/api/
 See [Outcomes](/reference/api/endpoints#outcomes) for details on each outcome. When an outcome is `CHANGED` or `FOUND`, show the new plan to the patient to confirm, as you would after an autofill (see [step 4](#4-optional-prompt-user-to-confirm)).
 
 ---
+
 
 ## Go Live!
 

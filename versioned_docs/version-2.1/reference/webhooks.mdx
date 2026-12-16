@@ -11,7 +11,11 @@ toc_max_heading_level: 3
 
 import Admonition from '@theme/Admonition';
 
-You can configure webhooks for 1-Click Health: see [here](/1-click-health/guides/setup#webhooks) in the Setup guide. This allows you to receive 1-Click Health [output](/reference/data/outputs#1-click-health) data asynchronously. (You can alternatively poll the [`GET /1-click/health`](/reference/api/endpoints#get-1-clickhealth) endpoint.)
+You can configure webhooks for 1-Click Health: see [here](/1-click-health/guides/setup#webhooks) in the Setup guide. This allows you to receive 1-Click Health output data asynchronously. (You can alternatively poll the [`GET /1-click/health`](/reference/api/endpoints#get-1-clickhealth) or [`GET /1-click/health/batches/{batchUuid}/results`](/reference/api/endpoints#get-1-clickhealthbatchesbatchuuidresults) endpoint.)
+
+:::tip Webhooks for 1-Click Signup are Coming Soon!
+We don't yet support webhooks for 1-Click Signup, but those are coming soon. If you'd like to be notified when they're available, please email us at Support@Verified.inc.
+:::
 
 <table>
   <tr>
@@ -101,7 +105,14 @@ For 24 hours after rotation, we sign requests with both the previous and new sec
 
 ## Payload
 
-```typescript title="GET /1-click/health Response Body"
+
+### Individual Result
+
+:::tip Deduplication
+Webhook payloads are delivered at least once. The same event may be delivered more than once, including during retries, so deduplicate using `healthDataUuid` as the idempotency key. (The `externalReference` is for correlating the result with your own record: it can't be used to retrieve the result.)
+:::
+
+```typescript title="Webhook Payload for Individual Result"
 {
     event: "1-click.health.lookup",
     healthDataUuid: string,
@@ -148,7 +159,7 @@ For 24 hours after rotation, we sign requests with both the previous and new sec
     <td>`1760053705000`</td>
   </tr>
   <tr>
-    <td>`...`</td>
+    <td>`...1ClickHealthEntity`</td>
     <td>[`1ClickHealthEntity`](/reference/api/types#1clickhealthentity)</td>
     <td>See [`1ClickHealthEntity`](/reference/api/types#1clickhealthentity)</td>
     <td>[`1ClickHealthEntity`](/reference/api/types#1clickhealthentity) for the 1-Click Health flow</td>
@@ -156,29 +167,72 @@ For 24 hours after rotation, we sign requests with both the previous and new sec
   </tr>
 </table>
 
-Webhook payloads are delivered at least once. The same event may be delivered more than once, including during retries, so deduplicate using `healthDataUuid` as the idempotency key. The `externalReference` is for correlating the result with your own record: it can't be used to retrieve the result.
 
-## Batch Results
+### Batch Results
 
-:::note Coming before Production
-The `1-click.health.batch.result` event is in development and will be available before [batches](/1-click-health/guides/api-integration#5-optional-refresh-insurance-in-batches) reach Production. Until then, read results from [`GET /1-click/health/batches/{batchUuid}/results`](/reference/api/endpoints#get-1-clickhealthbatchesbatchuuidresults).
+:::tip Deduplication
+Webhook payloads are delivered at least once. The same event may be delivered more than once, including during retries, so deduplicate using `batchUuid` and `externalReference` together. (The `externalReference` is for correlating the result with your own record: it can't be used to retrieve the result.)
 :::
 
-When your brand has a webhook, each patient in a [batch](/1-click-health/guides/api-integration#5-optional-refresh-insurance-in-batches) is sent as it finishes. The payload is that patient's entry from [`GET /1-click/health/batches/{batchUuid}/results`](/reference/api/endpoints#get-1-clickhealthbatchesbatchuuidresults):
-
-```typescript title="Batch Result Payload"
+```typescript title="Webhook Payload for Batch Results"
 {
     event: "1-click.health.batch.result",
-    sentAt: integer,
     batchUuid: string,
     externalReference: string,
+    sentAt: integer,
     outcome: string,
-    ...
+    ... // the other fields of the patient's entry from GET /1-click/health/batches/{batchUuid}/results
 }
 ```
 
-Deduplicate using `batchUuid` and `externalReference` together. A patient in a batch never sends a `1-click.health.lookup` event.
-
-:::tip Webhooks for 1-Click Signup are Coming Soon!
-We don't yet support webhooks for 1-Click Signup, but those are coming soon. If you'd like to be notified when they're available, please email us at Support@Verified.inc.
-:::
+<table>
+  <tr>
+    <th>Property</th>
+    <th>Type</th>
+    <th>Format</th>
+    <th>Description</th>
+    <th>Example</th>
+  </tr>
+  <tr>
+    <td>`event`</td>
+    <td>`string`</td>
+    <td>-</td>
+    <td>Result of one patient in a batch</td>
+    <td>`"1-click.health.batch.result"`</td>
+  </tr>
+  <tr>
+    <td>`batchUuid`</td>
+    <td>`string`</td>
+    <td>[Version 4 UUID](https://en.wikipedia.org/wiki/Universally_unique_identifier#Version_4_(random))</td>
+    <td>Unique identifier for the batch</td>
+    <td>`"0b6de378-6f74-4fe8-9f82-f1bfee12c1dd"`</td>
+  </tr>
+  <tr>
+    <td>`externalReference`</td>
+    <td>`string`</td>
+    <td>1–256 characters</td>
+    <td>Your own reference for the patient, echoed unchanged from `patients[i].externalReference` in the `POST /1-click/health/batches` request; not a lookup key</td>
+    <td>`"patient-1042"`</td>
+  </tr>
+  <tr>
+    <td>`sentAt`</td>
+    <td>`integer`</td>
+    <td>[Unix time](https://en.wikipedia.org/wiki/Unix_time) (milliseconds)</td>
+    <td>When the payload was sent</td>
+    <td>`1760053710000`</td>
+  </tr>
+  <tr>
+    <td>`outcome`</td>
+    <td>`string`</td>
+    <td>`UPPER_SNAKE_CASE`</td>
+    <td>What we found for the patient; see [Outcomes](/reference/api/endpoints#outcomes)</td>
+    <td>`"UNCHANGED"`</td>
+  </tr>
+  <tr>
+    <td>`...`</td>
+    <td>-</td>
+    <td>-</td>
+    <td>The other fields of the patient's entry from [`GET /1-click/health/batches/{batchUuid}/results`](/reference/api/endpoints#get-1-clickhealthbatchesbatchuuidresults)</td>
+    <td>See the [response](/reference/api/endpoints#get-1-click-health-batches-results-response)</td>
+  </tr>
+</table>

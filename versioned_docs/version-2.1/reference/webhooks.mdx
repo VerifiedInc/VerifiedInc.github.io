@@ -178,9 +178,10 @@ Webhook payloads are delivered at least once. The same event may be delivered mo
 {
     event: "1-click.health.batch.result",
     batchUuid: string,
-    externalReference?: string,
+    externalReference: string,
     sentAt: integer,
-    ...1ClickHealthEntity
+    outcome: string,
+    ... // the other fields of the patient's entry from GET /1-click/health/batches/{batchUuid}/results
 }
 ```
 
@@ -196,8 +197,8 @@ Webhook payloads are delivered at least once. The same event may be delivered mo
     <td>`event`</td>
     <td>`string`</td>
     <td>-</td>
-    <td>Response from the 1-Click Health lookup</td>
-    <td>`"1-click.health.lookup"`</td>
+    <td>Result of one patient in a batch</td>
+    <td>`"1-click.health.batch.result"`</td>
   </tr>
   <tr>
     <td>`batchUuid`</td>
@@ -210,7 +211,7 @@ Webhook payloads are delivered at least once. The same event may be delivered mo
     <td>`externalReference`</td>
     <td>`string`</td>
     <td>1–256 characters</td>
-    <td>Optional customer identifier echoed unchanged from the `POST /1-click/health` request; not a lookup key</td>
+    <td>Your own reference for the patient, echoed unchanged from `patients[i].externalReference` in the `POST /1-click/health/batches` request; not a lookup key</td>
     <td>`"patient-1042"`</td>
   </tr>
   <tr>
@@ -221,10 +222,17 @@ Webhook payloads are delivered at least once. The same event may be delivered mo
     <td>`1760053710000`</td>
   </tr>
   <tr>
-    <td>`...1ClickHealthEntity`</td>
-    <td>[`1ClickHealthEntity`](/reference/api/types#1clickhealthentity)</td>
-    <td>See [`1ClickHealthEntity`](/reference/api/types#1clickhealthentity)</td>
-    <td>[`1ClickHealthEntity`](/reference/api/types#1clickhealthentity) for the 1-Click Health flow</td>
-    <td>See [`1ClickHealthEntity`](/reference/api/types#1clickhealthentity)</td>
+    <td>`outcome`</td>
+    <td>`string`</td>
+    <td>`UPPER_SNAKE_CASE`</td>
+    <td>What we found for the patient; see [Outcomes](/reference/api/endpoints#outcomes)</td>
+    <td>`"UNCHANGED"`</td>
+  </tr>
+  <tr>
+    <td>`...`</td>
+    <td>-</td>
+    <td>-</td>
+    <td>The other fields of the patient's entry from [`GET /1-click/health/batches/{batchUuid}/results`](/reference/api/endpoints#get-1-clickhealthbatchesbatchuuidresults)</td>
+    <td>See the [response](/reference/api/endpoints#get-1-click-health-batches-results-response)</td>
   </tr>
 </table>

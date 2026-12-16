@@ -650,13 +650,13 @@ A batch takes from minutes to a few hours, depending on how many patients it has
 
 ### d. Receive results.
 
-If you configured the [webhooks](/1-click-health/guides/setup#webhooks) setting in the Verified [Dashboard](https://dashboard.verified.inc), we'll send each result in the batch as a `1-click.health.batch.result` event as soon as that result finishes, so you don't have to wait for the whole batch. See [Batch Results](/reference/webhooks#batch-results) for details and how to dedpulicate.
+If you configured the [webhooks](/1-click-health/guides/setup#webhooks) setting in the Verified [Dashboard](https://dashboard.verified.inc), we'll send each result in the batch as a `1-click.health.batch.result` event as soon as that result finishes, so you don't have to wait for the whole batch. See [Batch Results](/reference/webhooks#batch-results) for details and how to deduplicate.
 
 :::tip
 See the [Webhooks](/reference/webhooks) page for general details about how Verified handles webhooks.
 :::
 
-You can alternatively poll the [`GET /1-click/health/batches/{batchUuid}/results`](/reference/api/endpoints#get-1-clickhealthbatchesbatchuuidresults) endpoint until you receive a response. To do so, page through `GET /1-click/health/batches/{batchUuid}/results` (up to 100 per page with `$limit` and `$skip`, optionally filtered with `outcome`):
+You can alternatively poll for the results. Wait until `GET /1-click/health/batches/{batchUuid}` (see step c) returns the `status` `COMPLETED`, because the results endpoint lists only the patients that have finished. Then page through [`GET /1-click/health/batches/{batchUuid}/results`](/reference/api/endpoints#get-1-clickhealthbatchesbatchuuidresults) (up to 100 per page with `$limit` and `$skip`, optionally filtered with `outcome`):
 
 ```json title="1 Result"
 {
